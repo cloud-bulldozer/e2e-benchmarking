@@ -58,6 +58,18 @@ $ EXTRA_FLAGS="--churn-duration=1h --churn-mode=objects" ITERATIONS=5000 WORKLOA
 
 - **ITERATIONS**: Defines the number of iterations of the workload to run. No default value
 
+## MultiNetworkPolicy (MNP)
+
+Set `WORKLOAD=multi-network-policy` to run `network-policy` with
+`--multi-network-policy=true` and `--networkpolicy-latency=false`.
+Use `ITERATIONS` for the namespace count and `EXTRA_FLAGS` for VLAN, pod and
+policy settings.
+
+```shell
+$ WORKLOAD=multi-network-policy ITERATIONS=2 \
+  EXTRA_FLAGS="--vlans=1 --namespaces-per-vlan=2 --local-indexing" ./run.sh
+```
+
 ## MicroShift node-density workloads
 
 MicroShift node-density workloads can be run through the same generic

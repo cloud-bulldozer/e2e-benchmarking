@@ -154,9 +154,17 @@ if [[ ${WORKLOAD} =~ "index" ]]; then
   JOB_END=$(date -u -d "@$((END_TIME + 600))" +"%Y-%m-%dT%H:%M:%SZ")
   PPROF=false # pporf is not supported for index job, it is not required for index executions.
 else
-  cmd="${KUBE_DIR}/kube-burner-ocp ${WORKLOAD} --log-level=${LOG_LEVEL} --qps=${QPS} --burst=${BURST} --gc=${GC} --uuid ${UUID}"
+  workload_command=${WORKLOAD}
+  if [[ ${WORKLOAD} == "multi-network-policy" ]]; then
+    # Keep the alias in WORKLOAD so MNP runs have distinct indexed metadata.
+    workload_command=network-policy
+  fi
+  cmd="${KUBE_DIR}/kube-burner-ocp ${workload_command} --log-level=${LOG_LEVEL} --qps=${QPS} --burst=${BURST} --gc=${GC} --uuid ${UUID}"
 fi
 cmd+=" ${EXTRA_FLAGS}"
+if [[ ${WORKLOAD} == "multi-network-policy" ]]; then
+  cmd+=" --multi-network-policy=true --networkpolicy-latency=false"
+fi
 if [[ ${WORKLOAD} =~ "cluster-density" || ${WORKLOAD} =~ "udn-density-pods" || ${WORKLOAD} =~ "cudn-density" || ${WORKLOAD} =~ "rds-core" || ${WORKLOAD} =~ "network-policy" || ${WORKLOAD} =~ "evpn" || ${WORKLOAD} =~ ^(crd-scale|pvc-density|olm|udn-bgp)$ ]]; then
   ITERATIONS=${ITERATIONS:?}
   cmd+=" --iterations=${ITERATIONS}"
