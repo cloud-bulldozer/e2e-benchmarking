@@ -517,6 +517,47 @@ EOF
 register_test_models
 
 # ============================================================
+# Phase 3b: Capture wasmshim (EnvoyFilter) object sizes
+# ============================================================
+#
+# The Kuadrant WASM auth shim is delivered to the gateway as an EnvoyFilter
+# (kuadrant-<gateway>) whose embedded wasm filter configuration grows with
+# every AuthPolicy / TokenRateLimitPolicy. Record per-object sizes so each
+# benchmark run carries the wasmshim footprint that was present under test.
+
+capture_wasmshim_sizes() {
+  local ns="${GATEWAY_NAMESPACE:-openshift-ingress}"
+  local out="${ARTIFACT_DIR:-.}/wasmshim-envoyfilter-sizes.json"
+  echo "Capturing EnvoyFilter sizes in namespace ${ns}"
+  oc get envoyfilters.networking.istio.io -n "${ns}" -o json 2>/dev/null \
+    | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+items = []
+total = 0
+for it in data.get("items", []):
+    spec = len(json.dumps(it.get("spec", {})))
+    obj = len(json.dumps(it))
+    total += obj
+    items.append({"name": it["metadata"]["name"], "spec_bytes": spec, "object_bytes": obj})
+out = {"namespace": sys.argv[1] if len(sys.argv) > 1 else "", "filters": sorted(items, key=lambda x: -x["object_bytes"]), "total_object_bytes": total}
+with open(sys.argv[2], "w") as f:
+    json.dump(out, f, indent=2)
+shim = [i for i in items if "kuadrant" in i["name"]]
+for i in shim:
+    print("wasmshim: {} spec_bytes={} object_bytes={}".format(i["name"], i["spec_bytes"], i["object_bytes"]))
+' "${ns}" "${out}" || echo "WARN: EnvoyFilter size capture failed (non-fatal)"
+  if [[ -f "${out}" ]]; then
+    echo "Wasmshim EnvoyFilter sizes written to ${out}"
+  fi
+}
+
+capture_wasmshim_sizes
+
+# ============================================================
 # Phase 4: Determine endpoints
 # ============================================================
 #
